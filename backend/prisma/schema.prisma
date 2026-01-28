@@ -1,0 +1,84 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime  @default(now())
+
+  ownedGroups  Group[]   @relation("GroupCreator")
+  memberships  GroupMember[]
+  expensesPaid Expense[] @relation("ExpensePayer")
+  shares       ExpenseShare[]
+  
+  settlementsPaid Settlement[] @relation("SettlementPayer")
+  settlementsReceived Settlement[] @relation("SettlementPayee")
+}
+
+model Group {
+  id          Int      @id @default(autoincrement())
+  name        String
+  createdById Int
+  createdBy   User     @relation("GroupCreator", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  
+  members     GroupMember[]
+  expenses    Expense[]
+}
+
+model GroupMember {
+  id      Int    @id @default(autoincrement())
+  groupId Int
+  userId  Int
+  role    String // ADMIN, MEMBER
+  
+  group   Group  @relation(fields: [groupId], references: [id])
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@unique([groupId, userId])
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  groupId     Int
+  payerId     Int
+  amount      Decimal  @db.Decimal(10, 2)
+  description String
+  createdAt   DateTime @default(now())
+  
+  group       Group    @relation(fields: [groupId], references: [id])
+  payer       User     @relation("ExpensePayer", fields: [payerId], references: [id])
+  shares      ExpenseShare[]
+}
+
+model ExpenseShare {
+  id        Int     @id @default(autoincrement())
+  expenseId Int
+  userId    Int
+  amount    Decimal @db.Decimal(10, 2)
+  
+  expense   Expense @relation(fields: [expenseId], references: [id])
+  user      User    @relation(fields: [userId], references: [id])
+}
+
+model Settlement {
+  id        Int      @id @default(autoincrement())
+  payerId   Int
+  payeeId   Int
+  amount    Decimal  @db.Decimal(10, 2)
+  timestamp DateTime @default(now())
+  
+  payer     User     @relation("SettlementPayer", fields: [payerId], references: [id])
+  payee     User     @relation("SettlementPayee", fields: [payeeId], references: [id])
+}
